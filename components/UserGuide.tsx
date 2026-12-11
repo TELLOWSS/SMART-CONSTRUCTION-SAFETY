@@ -32,7 +32,7 @@ function guideTopics(desktop: boolean): Topic[] {
       {action:'백업 파일을 저장하세요',instruction:'상단의 ‘데이터 파일 저장 (백업)’을 누르세요. '+(desktop?'저장할 폴더를 고르면 사진이 포함된 .sdoc 파일이 만들어집니다.':'사진이 포함된 .sdoc 파일을 내려받습니다.')}
     ]},
     {id:'restore', name:'백업 파일 복구하기',icon:DatabaseBackup,tab:'setup',steps:[
-      {action:'복구할 파일을 선택하세요',instruction:'상단의 ‘데이터 파일 불러오기 (복구)’를 누르세요. '+(desktop?'설치형 .sdoc 또는 기존 JSON 파일을 고르세요.':'설치형 .sdoc 또는 기존 JSON 파일을 고르세요.')},
+      {action:'복구할 파일을 선택하세요',instruction:'상단의 ‘데이터 파일 불러오기 (복구)’를 누르고 설치형 .sdoc 또는 기존 JSON 파일을 고르세요.'},
       {action:'현장과 사용 연월을 확인하세요',instruction:'같은 현장·월이면 필요한 항목을 골라 덮어쓰거나 병합하세요. 다른 현장·월은 ‘현장·월 전체 교체’로 엽니다.',example:'전체 교체는 빈 항목까지 바꿉니다. 현재 작업 자료가 있으면 먼저 별도 백업을 저장한 뒤 복구하세요.'}
     ]},
     {id:'setup', name:'현장 정보·서명 넣기',icon:PenLine,tab:'setup',steps:[

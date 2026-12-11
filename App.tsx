@@ -771,6 +771,7 @@ function App() {
     if (selections.restoreSafety) restoredSections.push(`안전시설 인건비 (근로자 ${summary.safetyWorkerCount}명, 품목 ${summary.safetyItemCount}개${selections.restoreSafetyAttendance ? `, 출역 날짜 ${summary.safetyAttendanceDays}일` : ', 기존 출역 유지'}${selections.restoreSafetyPhotos ? `, 사진 ${summary.safetyPhotoCount}장` : ', 사진 제외'})`);
     if (summary.periodLabel) restoredSections.push(`백업 연월/월수 보정: ${summary.periodLabel}`);
 
+    setStorageStatus('saving');
     setRestoreModalState(null);
     setActiveTab('setup');
     alert(`복구 자료를 적용했습니다. 상단 저장 완료 표시를 확인하세요.\n\n복구 방식: ${isMergeMode ? '병합' : '덮어쓰기'}\n공사 개요(사용 연월: ${targetYear}년 ${targetMonth}월) 및 월간 집계 범위가 백업 데이터에 맞게 자동 보정되었습니다.\n\n복구된 항목:\n${restoredSections.map(s => `• ${s}`).join('\n')}`);
