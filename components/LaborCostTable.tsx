@@ -136,7 +136,7 @@ export const LaborCostTable: React.FC<Props> = ({ workers, setWorkers, attendanc
 
   const resetAllDailyRates = () => {
     if (confirm('모든 근로자의 일 단가를 0으로 초기화하시겠습니까?')) {
-      setWorkers(workers.map(w => ({ ...w, dailyRate: 0 })));
+      setWorkers(workers.map(w => ({ ...w, dailyRate: 0, dailyRateHistory: { ...w.dailyRateHistory, [`${year}-${String(month).padStart(2, '0')}`]: 0 } })));
     }
   };
 
@@ -225,13 +225,13 @@ export const LaborCostTable: React.FC<Props> = ({ workers, setWorkers, attendanc
 
     return (
       <div className="mb-8 break-inside-avoid">
-        <h3 className="text-lg font-bold mb-3 flex items-center gap-2 text-slate-800">
+        <h3 data-flow="heading" className="text-lg font-bold mb-3 flex items-center gap-2 text-slate-800">
           <span className="w-1.5 h-6 bg-slate-800 inline-block rounded-sm"></span>
           {reportTitle}
         </h3>
         
         {hiddenWorkersCount > 0 && (
-          <div className="mb-3 p-2 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-700 flex items-center gap-2">
+          <div data-flow="block" className="mb-3 p-2 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-700 flex items-center gap-2">
             <span>ℹ️</span>
             <span>출역 기록이 없는 근로자 {hiddenWorkersCount}명은 보고서에서 제외되었습니다.</span>
           </div>
@@ -244,7 +244,7 @@ export const LaborCostTable: React.FC<Props> = ({ workers, setWorkers, attendanc
              const netPay = totalPay; 
 
              return (
-              <div key={worker.id} className="border border-slate-400 text-[10px] break-inside-avoid">
+              <div data-flow="block" key={worker.id} className="border border-slate-400 text-[10px] break-inside-avoid">
                 {/* Header Row: Basic Info */}
                 <div className="grid grid-cols-12 bg-slate-100 border-b border-slate-400">
                   <div className="col-span-1 border-r border-slate-300 p-1.5 text-center font-bold">성명</div>
@@ -298,7 +298,7 @@ export const LaborCostTable: React.FC<Props> = ({ workers, setWorkers, attendanc
           })}
           
           {reportWorkers.length === 0 && (
-             <div className="border border-slate-400 p-8 text-center text-slate-400 italic bg-slate-50">
+             <div data-flow="block" className="border border-slate-400 p-8 text-center text-slate-400 italic bg-slate-50">
                등록된 근로자 내역이 없습니다.
              </div>
           )}
@@ -307,7 +307,7 @@ export const LaborCostTable: React.FC<Props> = ({ workers, setWorkers, attendanc
 
           {/* Daily Breakdown by Subdivided Role Matrix Table (1일~31일 일자별 세분화 항목별 투입 현황 표) */}
           {reportWorkers.length > 0 && uniqueRolesInReport.length > 0 && (
-            <div className="border-2 border-slate-700 bg-white text-[10px] break-inside-avoid my-4 rounded-sm overflow-hidden">
+            <div data-flow="table" data-head-count="2" className="border-2 border-slate-700 bg-white text-[10px] break-inside-avoid my-4 rounded-sm overflow-hidden">
               <div className="bg-slate-800 text-white p-2 font-bold flex flex-wrap justify-between items-center text-xs">
                 <div className="flex items-center gap-2">
                   <span className="w-2 h-2 bg-amber-400 rounded-full inline-block"></span>
@@ -408,7 +408,7 @@ export const LaborCostTable: React.FC<Props> = ({ workers, setWorkers, attendanc
 
           {/* Subdivided Role Summary Table (세분화 항목/직종별 집계 요약 표) */}
           {reportWorkers.length > 0 && roleSummaries.length > 0 && (
-            <div className="border border-slate-400 bg-white text-xs break-inside-avoid my-4 rounded-sm overflow-hidden">
+            <div data-flow="table" data-head-count="2" className="border border-slate-400 bg-white text-xs break-inside-avoid my-4 rounded-sm overflow-hidden">
               <div className="bg-slate-700 text-white p-2 font-bold flex justify-between items-center text-xs">
                 <div className="flex items-center gap-2">
                   <span className="w-2 h-2 bg-amber-400 rounded-full inline-block"></span>
@@ -436,15 +436,15 @@ export const LaborCostTable: React.FC<Props> = ({ workers, setWorkers, attendanc
           )}
 
           {/* Grand Total */}
-          <div className="border border-slate-400 bg-slate-100 p-2 flex justify-between items-center font-bold text-sm">
+          <div data-flow="block" className="border border-slate-400 bg-slate-100 p-2 flex justify-between items-center font-bold text-sm">
             <span>총 인건비 지급 합계 (Total)</span>
             <span className="text-indigo-800 text-lg">{reportTotalCost.toLocaleString()} 원</span>
           </div>
         </div>
         
-        <div className="mt-3 text-[11px] text-slate-600 flex items-start gap-1.5 leading-relaxed text-justify">
+        <div data-flow="block" className="mt-3 text-[11px] text-slate-600 flex items-start gap-1.5 leading-relaxed text-justify">
           <AlertCircle className="w-3 h-3 mt-0.5 shrink-0" />
-          <span>본 내역서는 <strong>고용노동부 고시 「건설업 산업안전보건관리비 계상 및 사용기준」 제7조(사용기준)</strong>에 의거하여, 실제 안전보건 업무(유도원, 신호수, 화재감시자 등)를 전담 수행한 근로자의 인건비로 적법하게 집행되었음을 확인하며 이를 청구합니다.</span>
+          <span>본 내역서는 <strong>고용노동부 고시 「건설업 산업안전보건관리비 계상 및 사용기준」 제7조(사용기준)</strong>에 의거하여, 실제 해당 안전보건 업무를 전담 수행한 근로자의 인건비로 적법하게 집행되었음을 확인하며 이를 청구합니다.</span>
         </div>
       </div>
     );
@@ -684,3 +684,4 @@ export const LaborCostTable: React.FC<Props> = ({ workers, setWorkers, attendanc
     </div>
   );
 };
+

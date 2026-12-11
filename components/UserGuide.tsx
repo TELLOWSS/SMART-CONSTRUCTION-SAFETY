@@ -1,280 +1,80 @@
-import React from 'react';
-import { Layout, CalendarCheck, FileText, ArrowRight, CheckCircle2, UserPlus, Camera, Printer, BarChart3, HelpCircle, ArrowLeftRight, ShoppingCart, ToggleRight, Download, Sparkles, Layers, RotateCcw } from 'lucide-react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
+import { ArrowLeft, ArrowRight, Camera, HardHat, FileText, DatabaseBackup, PenLine, CalendarDays, ArrowDownUp } from 'lucide-react';
+import { isDesktop } from '../utils/workspaceStorage';
+import './userGuide.css';
 
-export const UserGuide: React.FC = () => {
-  return (
-    <div className="space-y-8 animate-in fade-in duration-500 pb-12 break-keep">
-      
-      {/* 1. Intro Hero Section */}
-      <div className="bg-gradient-to-r from-indigo-600 via-purple-600 to-violet-600 rounded-3xl p-8 text-white shadow-xl flex flex-col md:flex-row items-center justify-between gap-6">
-        <div>
-          <h2 className="text-3xl font-extrabold mb-2 tracking-tight">세이프닥(SafetyDoc) 사용자 가이드</h2>
-          <p className="text-indigo-100 opacity-95 text-lg leading-relaxed font-medium">
-            원도급사 청구용 <b>산업안전보건관리비 사용내역서</b>를 간편하게 작성하세요.<br/>
-            유도원 세분화 직종, 월간 사진 일괄 업로드 & 일자별 자동 매칭, 기성청구 집계표까지 한눈에 완성합니다.
-          </p>
-          <div className="mt-4 inline-flex items-center gap-2 bg-white/20 text-white text-xs font-bold px-3.5 py-1.5 rounded-full border border-white/30 backdrop-blur-md">
-            <Sparkles className="w-4 h-4 text-amber-300 shrink-0" />
-            <span>최신 버전: 유도원 세분화 공종(갱폼·지게차·펌프카 등) 지정 & 월간 사진 스마트 자동 매칭 지원</span>
-          </div>
-        </div>
-        <div className="bg-white/10 p-5 rounded-2xl backdrop-blur-md border border-white/20 shrink-0">
-          <HelpCircle className="w-12 h-12 text-yellow-300" />
-        </div>
-      </div>
+type Tab = 'setup' | 'daily' | 'preview';
+type Step = { action: string; instruction: string; example?: string };
+type Topic = { name: string; icon: typeof Camera; tab: Tab; steps: Step[] };
 
-      {/* 2. Process Infographic (Flowchart) */}
-      <div className="bg-white p-8 rounded-3xl shadow-sm border border-slate-200">
-        <h3 className="text-xl font-bold text-slate-800 mb-8 flex items-center gap-2">
-          <BarChart3 className="w-6 h-6 text-indigo-600" />
-          <span>한눈에 보는 스마트 작업 흐름</span>
-        </h3>
-        
-        <div className="flex flex-col md:flex-row items-center justify-between gap-4 relative">
-          <div className="hidden md:block absolute top-1/2 left-0 w-full h-1 bg-slate-100 -z-10 transform -translate-y-1/2"></div>
+function guideTopics(desktop: boolean): Topic[] {
+  return [
+    {name:'안전시설 사진 넣기',icon:Camera,tab:'daily',steps:[
+      {action:'시설사진 날짜별 등록을 누르세요',instruction:'일일 관리에서 ‘금일 안전시설 사진’을 찾으세요. ‘시설사진 날짜별 등록’을 누르고 사진을 고르세요.',example:'안전난간을 설치하거나 개구부를 덮은 사진은 여기에 넣습니다.'},
+      {action:'사진마다 작업일을 확인하세요',instruction:'촬영일을 먼저 읽고, 촬영일이 없으면 파일명에서 날짜를 찾습니다. 날짜를 고치려면 해당 사진의 ‘작업일’을 누르세요.',example:'날짜가 없거나 다른 달이면 칸이 비어 있습니다. 작업일을 입력하거나 ‘제외’를 누르세요. 같은 날이면 ‘빈 항목에 적용’을 쓸 수 있습니다.'},
+      {action:'작업내용을 적고 등록하세요',instruction:'각 사진에 무엇을 했는지 적고 ‘등록’을 누르세요. 일일 관리에서 작업일을 고르면 그날 사진이 보입니다.',example:'4월 8일에는 ‘개구부 덮개 설치’, 4월 9일에는 ‘안전난간 보수’처럼 적으세요.'}
+    ]},
+    {name:'신호수·유도원 사진 넣기',icon:HardHat,tab:'daily',steps:[
+      {action:'근무한 날을 먼저 입력하세요',instruction:'기본 설정에 근로자와 직종을 등록하세요. 일일 관리에서 근무한 날짜를 골라 실제 직종과 공수를 입력하세요.',example:'같은 근로자도 날짜별로 갱폼 유도, 지게차 유도 등 직종을 바꿀 수 있습니다.'},
+      {action:'직종을 고르고 사진을 올리세요',instruction:'일일 관리에서 ‘신호수·유도원·감시자 사진 일괄 등록’을 찾으세요. 직종을 고르고 ‘사진 일괄 업로드’를 누르면 그 직종의 출역일에 사진을 배분합니다.'},
+      {action:'빠진 날짜를 확인하세요',instruction:'기본 설정의 출역 현황에서 빠진 날짜 옆 ‘+사진’을 누르면 한 장을 보충할 수 있습니다. 출역을 수정했다면 일일 관리에서 ‘인건비 사진 출역일 매칭’을 누르세요.'}
+    ]},
+    {name:'사진 날짜·순서 바꾸기',icon:ArrowDownUp,tab:'setup',steps:[
+      {action:'날짜를 바꿀 사진을 찾으세요',instruction:'기본 설정에서 해당 증빙 사진 목록을 펼치세요. 사진의 ‘촬영 일자’를 눌러 올바른 날짜를 입력하세요.'},
+      {action:'원하는 순서를 고르세요',instruction:'안전시설 사진 목록이나 보고서에서 ‘사진 날짜 순서’를 누르세요. ‘오래된 날짜부터’ 또는 ‘최신 날짜부터’를 고르면 됩니다.',example:'같은 날 사진은 등록한 순서를 유지합니다. 선택한 순서는 PDF와 엑셀 증빙사진대장에도 반영됩니다.'}
+    ]},
+    {name:'보고서 인쇄·엑셀 저장',icon:FileText,tab:'preview',steps:[
+      {action:'출력할 항목을 체크하세요',instruction:'보고서에서 필요한 항목을 고르세요. 미리보기의 ‘다음 쪽’이나 페이지 목록으로 명세와 사진대지를 확인하세요.'},
+      {action:'인쇄하거나 파일로 저장하세요',instruction:'종이가 필요하면 ‘인쇄’를, PDF 파일이 필요하면 ‘선택 항목 PDF 저장’을 누르세요.',example:'엑셀 파일은 상단에 ‘저장 완료’가 표시된 뒤 ‘Excel’을 누르세요. 갑지, 인건비, 재료비, 출역일보, 월별추이, 증빙사진대장이 함께 들어갑니다.'}
+    ]},
+    {name:'자료 백업하기',icon:DatabaseBackup,tab:'setup',steps:[
+      {action:'저장 완료 표시를 확인하세요',instruction:'화면 위쪽에서 ‘저장 완료’를 확인하세요. ‘저장 실패’가 보이면 창을 열어 둔 채 ‘다시 저장’을 누르세요.'},
+      {action:'백업 파일을 저장하세요',instruction:'상단의 ‘데이터 파일 저장 (백업)’을 누르세요. '+(desktop?'저장할 폴더를 고르면 사진이 포함된 .sdoc 파일이 만들어집니다.':'사진이 포함된 .sdoc 파일을 내려받습니다.')}
+    ]},
+    {name:'백업 파일 복구하기',icon:DatabaseBackup,tab:'setup',steps:[
+      {action:'복구할 파일을 선택하세요',instruction:'상단의 ‘데이터 파일 불러오기 (복구)’를 누르세요. '+(desktop?'설치형 .sdoc 또는 기존 JSON 파일을 고르세요.':'설치형 .sdoc 또는 기존 JSON 파일을 고르세요.')},
+      {action:'현장과 사용 연월을 확인하세요',instruction:'같은 현장·월이면 필요한 항목을 골라 덮어쓰거나 병합하세요. 다른 현장·월은 ‘현장·월 전체 교체’로 엽니다.',example:'전체 교체는 빈 항목까지 바꿉니다. 현재 작업 자료가 있으면 먼저 별도 백업을 저장한 뒤 복구하세요.'}
+    ]},
+    {name:'현장 정보·서명 넣기',icon:PenLine,tab:'setup',steps:[
+      {action:'공사명과 사용 연월을 입력하세요',instruction:'기본 설정의 ‘공사 개요 및 결재 정보’에서 현장 정보와 결재자 이름을 입력하세요.'},
+      {action:'서명을 넣고 미리 보세요',instruction:'현장대리인 또는 안전팀장 이름 옆 서명 버튼을 누르세요. 갑지 미리보기를 보며 크기, 진하기, 좌우·상하 위치를 조절하세요.'}
+    ]},
+    {name:'월 마감·다음 달 시작',icon:CalendarDays,tab:'setup',steps:[
+      {action:'집행액과 사진을 확인하세요',instruction:'잘못 분류한 근로자는 기본 설정의 근로자 카드에서 이동하세요. 사진의 전체 이동 버튼은 해당 구분의 사진 전부를 옮깁니다.'},
+      {action:'이번 달을 마감하세요',instruction:'금액과 증빙을 확인한 뒤 ‘월 마감 확정’을 누르세요. 나중에 내용을 고칠 때는 ‘월 마감 해제’를 사용하세요.'},
+      {action:'백업한 뒤 새 달을 여세요',instruction:'상단의 ‘새로운 달 작성’을 누르고 현재 월 자료를 백업하세요. 현장 정보와 근로자 명단을 유지하고 출역·재료비·사진을 비워 새 달을 시작합니다.'}
+    ]}
+  ];
+}
+const tabNames = {setup:'기본 설정',daily:'일일 관리',preview:'보고서'};
+export function UserGuide({onOpen}:{onOpen:(tab:Tab)=>void}) {
+  const topics=guideTopics(isDesktop());
+  const [selected,setSelected]=useState<number|null>(null);
+  const [step,setStep]=useState(0);
+  const [large,setLarge]=useState(()=>{try{return localStorage.getItem('safetydoc-guide-large')==='1'}catch{return false}});
+  const heading=useRef<HTMLHeadingElement>(null);
+  const buttons=useRef<(HTMLButtonElement|null)[]>([]);
+  const previous=useRef<number|null>(null);
+  useLayoutEffect(()=>{
+    if(selected!==null) heading.current?.focus();
+    else if(previous.current!==null) buttons.current[previous.current]?.focus();
+    previous.current=selected;
+  },[selected,step]);
+  const topic=selected===null?null:topics[selected];
+  const current=topic?.steps[step];
+  function home(){setSelected(null);setStep(0)}
+  function toggleLarge(){setLarge(!large);try{localStorage.setItem('safetydoc-guide-large',large?'0':'1')}catch{/* Session setting still applies. */}}
+  return <article className={'sd-guide'+(large?' sd-guide-large':'')} aria-label="세이프닥 사용자 가이드">
+    <header className="sd-guide-head"><h2>사용자 가이드</h2><button type="button" aria-pressed={large} onClick={toggleLarge}>큰 글씨 {large?'켜짐':'꺼짐'}</button></header>
+    {topic && current ? <section className="sd-guide-reader">
+      <button type="button" className="sd-guide-back" onClick={home}><ArrowLeft aria-hidden="true"/> 작업 목록</button>
+      <p className="sd-guide-progress">{topic.name} · {topic.steps.length}단계 중 {step+1}단계</p>
+      <h3 ref={heading} tabIndex={-1}>{current.action}</h3><p>{current.instruction}</p>
+      {current.example && <aside>{current.example}</aside>}
+      <div className="sd-guide-controls">{step>0&&<button onClick={()=>setStep(step-1)}>이전 단계</button>}
+      {step+1<topic.steps.length?<button className="sd-guide-primary" onClick={()=>setStep(step+1)}>다음 단계 <ArrowRight aria-hidden="true"/></button>:<button className="sd-guide-primary" onClick={home}>안내 마치기</button>}</div>
+      <button className="sd-guide-link" onClick={()=>onOpen(topic.tab)}>{tabNames[topic.tab]} 화면 열기 <ArrowRight aria-hidden="true"/></button>
+    </section>:<section><h3>무엇을 하시겠어요?</h3><div className="sd-guide-menu">{topics.map(({name,icon:Icon},i)=><button key={name} ref={el=>{buttons.current[i]=el}} onClick={()=>{setStep(0);setSelected(i)}}><Icon aria-hidden="true"/><span>{name}</span><ArrowRight aria-hidden="true"/></button>)}</div></section>}
+  </article>;
+}
 
-          {/* Step 1 */}
-          <div className="bg-white p-4 flex flex-col items-center text-center z-10 w-full md:w-1/4">
-            <div className="w-16 h-16 bg-blue-50 text-blue-600 rounded-2xl flex items-center justify-center mb-4 shadow-sm border border-blue-100">
-              <Layout className="w-8 h-8" />
-            </div>
-            <h4 className="font-bold text-slate-800 mb-1">1. 기본 설정</h4>
-            <p className="text-xs text-slate-500">현장 정보 등록 &<br/><b>유도원 직종 세분화</b> 설정</p>
-          </div>
-
-          <ArrowRight className="text-slate-300 w-6 h-6 rotate-90 md:rotate-0 shrink-0" />
-
-          {/* Step 2 */}
-          <div className="bg-white p-4 flex flex-col items-center text-center z-10 w-full md:w-1/4">
-            <div className="w-16 h-16 bg-green-50 text-green-600 rounded-2xl flex items-center justify-center mb-4 shadow-sm border border-green-100">
-              <CalendarCheck className="w-8 h-8" />
-            </div>
-            <h4 className="font-bold text-slate-800 mb-1">2. 일일 출역 & 가변 지정</h4>
-            <p className="text-xs text-slate-500">일자별 공수 체크 &<br/><b>일별 세분화 직종 변경</b></p>
-          </div>
-
-          <ArrowRight className="text-slate-300 w-6 h-6 rotate-90 md:rotate-0 shrink-0" />
-
-          {/* Step 3 */}
-          <div className="bg-white p-4 flex flex-col items-center text-center z-10 w-full md:w-1/4">
-            <div className="w-16 h-16 bg-purple-50 text-purple-600 rounded-2xl flex items-center justify-center mb-4 shadow-sm border border-purple-100">
-              <Camera className="w-8 h-8" />
-            </div>
-            <h4 className="font-bold text-slate-800 mb-1">3. 월간 사진 스마트 매칭</h4>
-            <p className="text-xs text-slate-500">공종별 월간 사진 일괄 업로드<br/>& <b>출역일자 자동 매칭</b></p>
-          </div>
-          
-          <ArrowRight className="text-slate-300 w-6 h-6 rotate-90 md:rotate-0 shrink-0" />
-
-          {/* Step 4 */}
-          <div className="bg-white p-4 flex flex-col items-center text-center z-10 w-full md:w-1/4">
-            <div className="w-16 h-16 bg-orange-50 text-orange-600 rounded-2xl flex items-center justify-center mb-4 shadow-sm border border-orange-100">
-              <Printer className="w-8 h-8" />
-            </div>
-            <h4 className="font-bold text-slate-800 mb-1">4. 보고서 자동 집계</h4>
-            <p className="text-xs text-slate-500">기성청구 집계표 &<br/>증빙 사진대지 PDF 저장</p>
-          </div>
-        </div>
-      </div>
-
-      {/* 3. Detailed Feature Guides */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        
-        {/* Card 1: Subdivided Roles */}
-        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
-          <div className="flex items-start gap-4">
-            <div className="bg-indigo-100 p-3 rounded-xl text-indigo-700 shrink-0">
-              <Layers className="w-6 h-6" />
-            </div>
-            <div>
-              <h4 className="font-bold text-lg text-slate-800 mb-2">유도원 직종 세분화 & 일자별 가변 지정</h4>
-              <ul className="text-sm text-slate-600 space-y-2">
-                <li className="flex items-start gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-green-500 shrink-0 mt-0.5" />
-                  <span><b>'기본 설정' 탭</b>에서 유도원 직종을 <b>갱폼, 지게차, 펌프카, 스키드로더</b> 등으로 세분화 지정 가능합니다.</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-green-500 shrink-0 mt-0.5" />
-                  <span><b>'일일 관리' 탭</b>에서 근로자가 1일에는 갱폼 유도, 2일에는 지게차 유도로 바뀌더라도 <b>일자별 직종 변경</b>이 지원됩니다.</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-green-500 shrink-0 mt-0.5" />
-                  <span>일자별로 지정된 세분화 직종은 월간 기성청구 집계표 및 세분화 현황표에 <b>자동 누계 합산</b>됩니다.</span>
-                </li>
-              </ul>
-            </div>
-          </div>
-        </div>
-
-        {/* Card 2: Bulk Photo Upload & Smart Match */}
-        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
-          <div className="flex items-start gap-4">
-            <div className="bg-purple-100 p-3 rounded-xl text-purple-700 shrink-0">
-              <RotateCcw className="w-6 h-6" />
-            </div>
-            <div>
-              <h4 className="font-bold text-lg text-slate-800 mb-2">월간 사진 일괄 업로드 & 스마트 자동 매칭</h4>
-              <ul className="text-sm text-slate-600 space-y-2">
-                <li className="flex items-start gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-green-500 shrink-0 mt-0.5" />
-                  <span>세분화 공종별로 한 달 치 사진을 한번에 선택하여 <b>일괄 업로드</b>할 수 있습니다.</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-green-500 shrink-0 mt-0.5" />
-                  <span>해당 월의 일일 근로자 출역 기록을 분석하여 사진 날짜를 <b>출역일자에 맞춰 자동 배정</b>해 줍니다.</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-green-500 shrink-0 mt-0.5" />
-                  <span><b>`[⚡ 월간 사진 전체 자동 매칭]`</b> 버튼으로 출역일과 사진 날짜를 언제든지 1초 만에 재동기화합니다.</span>
-                </li>
-              </ul>
-            </div>
-          </div>
-        </div>
-
-        {/* Card 3: Photo Status Board & Missing Slot Upload */}
-        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
-          <div className="flex items-start gap-4">
-            <div className="bg-rose-100 p-3 rounded-xl text-rose-700 shrink-0">
-              <Camera className="w-6 h-6" />
-            </div>
-            <div>
-              <h4 className="font-bold text-lg text-slate-800 mb-2">사진 매칭 현황판 & 부족한 날짜 보완 (`+사진`)</h4>
-              <ul className="text-sm text-slate-600 space-y-2">
-                <li className="flex items-start gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-green-500 shrink-0 mt-0.5" />
-                  <span>공종별 출역일수 대비 증빙 사진 보유 상태를 🟢 완료 / 🔴 부족으로 <b>한눈에 파악</b>할 수 있습니다.</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-green-500 shrink-0 mt-0.5" />
-                  <span>사진이 부족한 날짜는 <b>`[+사진]`</b> 버튼을 눌러 해당 날짜와 공종이 자동 설정된 상태로 즉시 보완합니다.</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-green-500 shrink-0 mt-0.5" />
-                  <span>항목별 사진대지가 서식에 맞춰 깔끔하게 자동 정렬되어 출력됩니다.</span>
-                </li>
-              </ul>
-            </div>
-          </div>
-        </div>
-
-        {/* Card 4: Worker & Photo Transfer */}
-        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
-          <div className="flex items-start gap-4">
-            <div className="bg-amber-100 p-3 rounded-xl text-amber-700 shrink-0">
-              <ArrowLeftRight className="w-6 h-6" />
-            </div>
-            <div>
-              <h4 className="font-bold text-lg text-slate-800 mb-2">섹션 간 이동 기능</h4>
-              <ul className="text-sm text-slate-600 space-y-2">
-                <li className="flex items-start gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-green-500 shrink-0 mt-0.5" />
-                  <span>근로자 카드의 <b>이동 버튼</b>으로 유도원 ↔ 안전시설 섹션 간 이동이 가능합니다.</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-green-500 shrink-0 mt-0.5" />
-                  <span>사진도 섹션 간 <b>전체 이동</b> 버튼으로 간편하게 재배치하세요.</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-green-500 shrink-0 mt-0.5" />
-                  <span>잘못 입력한 근로자나 사진을 쉽게 올바른 섹션으로 옮길 수 있습니다.</span>
-                </li>
-              </ul>
-            </div>
-          </div>
-        </div>
-
-        {/* Card 5 - Backup & Restore */}
-        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow md:col-span-2">
-          <div className="flex items-start gap-4">
-            <div className="bg-emerald-100 p-3 rounded-xl text-emerald-700 shrink-0">
-              <Download className="w-6 h-6" />
-            </div>
-            <div>
-              <h4 className="font-bold text-lg text-slate-800 mb-2">데이터 백업 및 복구 (완벽 복원 지원)</h4>
-              <ul className="text-sm text-slate-600 space-y-2 md:columns-2">
-                <li className="flex items-start gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-green-500 shrink-0 mt-0.5" />
-                  <span>우측 상단 <b>↓ 버튼</b>으로 모든 출역/사진/세분화 설정을 JSON 파일로 보관하세요.</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-green-500 shrink-0 mt-0.5" />
-                  <span><b>↑ 버튼</b>으로 복원 후 설정을 변경해도 <b>화면 멈춤 없이 안전하게 동작</b>합니다.</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-green-500 shrink-0 mt-0.5" />
-                  <span>입력 중인 텍스트는 브라우저에 <b>자동 저장</b>되어 실수로 닫아도 복구됩니다.</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-green-500 shrink-0 mt-0.5" />
-                  <span>고용량 사진 데이터는 안전을 위해 <b>정기적으로 백업 파일 저장</b>을 권장합니다.</span>
-                </li>
-              </ul>
-            </div>
-          </div>
-        </div>
-
-      </div>
-
-      {/* 4. Data Accumulation Visualization (Chart) */}
-      <div className="bg-slate-900 rounded-3xl p-8 text-white relative overflow-hidden">
-        <div className="absolute top-0 right-0 p-8 opacity-10">
-          <BarChart3 className="w-32 h-32 text-indigo-400" />
-        </div>
-        <h3 className="text-xl font-bold mb-6 flex items-center gap-2">
-          <span>데이터 자동 누계 합산 원리</span>
-        </h3>
-        
-        <div className="flex items-end justify-center gap-4 h-40">
-          <div className="flex flex-col items-center gap-2 group">
-            <div className="w-16 h-20 bg-indigo-500/50 rounded-t-lg border border-indigo-400/50 flex items-center justify-center text-xs group-hover:bg-indigo-500 transition-colors">
-              1일차 (갱폼)
-            </div>
-            <span className="text-xs text-slate-400">일일 기록</span>
-          </div>
-          <div className="pb-8 text-slate-500">+</div>
-          <div className="flex flex-col items-center gap-2 group">
-            <div className="w-16 h-28 bg-purple-500/50 rounded-t-lg border border-purple-400/50 flex items-center justify-center text-xs group-hover:bg-purple-500 transition-colors">
-              2일차 (지게차)
-            </div>
-            <span className="text-xs text-slate-400">일일 기록</span>
-          </div>
-          <div className="pb-8 text-slate-500">...</div>
-          <div className="pb-8 text-white font-bold">=</div>
-          <div className="flex flex-col items-center gap-2 group">
-            <div className="w-28 h-36 bg-gradient-to-t from-green-500 to-emerald-400 rounded-t-lg shadow-[0_0_15px_rgba(16,185,129,0.5)] flex items-center justify-center font-bold text-shadow animate-pulse text-center text-xs leading-tight">
-              월간 기성청구<br/>직종별 자동 집계
-            </div>
-            <span className="text-sm font-bold text-emerald-400">자동 완성</span>
-          </div>
-        </div>
-        <p className="text-center text-slate-400 text-sm mt-4">
-          매일 공수와 사진만 입력하면, 복잡한 세분화 직종별 월간 기성청구 집계표와 사진대지는 세이프닥이 알아서 완성합니다.
-        </p>
-      </div>
-
-      {/* 5. New Features Summary */}
-      <div className="bg-gradient-to-r from-emerald-50 to-teal-50 rounded-3xl p-6 border border-emerald-200">
-        <h3 className="text-lg font-bold text-emerald-800 mb-4 flex items-center gap-2">
-          <ToggleRight className="w-5 h-5" />
-          <span>최신 업데이트 주요 기능 총정리</span>
-        </h3>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="bg-white rounded-2xl p-4 border border-emerald-100 shadow-xs">
-            <div className="text-emerald-700 font-bold text-sm mb-1.5">✅ 세분화 공종 사진 일괄 업로드</div>
-            <p className="text-xs text-slate-600 leading-relaxed">월간 사진을 한 번에 올리면, 해당 월 근로자의 일자별 출역 기록에 맞게 날짜가 순차적으로 자동 매칭됩니다.</p>
-          </div>
-          <div className="bg-white rounded-2xl p-4 border border-emerald-100 shadow-xs">
-            <div className="text-emerald-700 font-bold text-sm mb-1.5">✅ 유도원 직종 세분화 & 가변지정</div>
-            <p className="text-xs text-slate-600 leading-relaxed">갱폼, 지게차, 펌프카 등 세분화 직종을 일자별로 자유롭게 변경할 수 있으며, 기성청구 보고서에 자동 반영됩니다.</p>
-          </div>
-          <div className="bg-white rounded-2xl p-4 border border-emerald-100 shadow-xs">
-            <div className="text-emerald-700 font-bold text-sm mb-1.5">✅ 사진 매칭 상태판 & [+사진]</div>
-            <p className="text-xs text-slate-600 leading-relaxed">공종별 매칭 상태(🟢/🔴)를 확인하고, 부족한 날짜에는 `[+사진]` 버튼으로 즉시 해당 날짜/공종에 보완 업로드할 수 있습니다.</p>
-          </div>
-        </div>
-      </div>
-
-    </div>
-  );
-};

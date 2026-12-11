@@ -1,0 +1,16 @@
+.sd-guide{max-width:62rem;margin:0 auto;padding:1rem 0 3rem;color:#182c38;font-size:20px;line-height:1.7;word-break:keep-all;overflow-wrap:anywhere}
+.sd-guide-large{font-size:26px}
+.sd-guide-head,.sd-guide-controls{display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap}
+.sd-guide-head{padding-bottom:1rem;margin-bottom:1.2rem;border-bottom:2px solid #cbd6d9}
+.sd-guide h2{font-size:1.5em;font-weight:750}.sd-guide h3{font-size:1.3em;font-weight:700;margin-bottom:.75em;line-height:1.45}
+.sd-guide button{display:inline-flex;align-items:center;justify-content:center;gap:.55em;min-height:48px;padding:.4em .9em;background:white;color:#203947;font-size:1em;font-weight:650;border:1px solid #9aadb4;border-radius:10px}
+.sd-guide button:hover{background:#e9f3f3}.sd-guide button:focus-visible,.sd-guide h3:focus-visible{outline:3px solid #086c84;outline-offset:3px}
+.sd-guide svg{width:1.15em;height:1.15em;flex-shrink:0}
+.sd-guide-menu{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19em),1fr));gap:.7em}
+.sd-guide-menu button{padding:1em;text-align:left;justify-content:flex-start}.sd-guide-menu button svg:first-child{color:#176368}.sd-guide-menu button svg:last-child{margin-left:auto}
+.sd-guide-reader{background:white;border:1px solid #b8c9ce;border-radius:14px;padding:clamp(1rem,3vw,2.25rem)}
+.sd-guide-reader p,.sd-guide-reader aside{max-width:34em}.sd-guide-reader aside{margin:1em 0;padding:.7em 1em;border-left:4px solid #418487;background:#eff6f5}
+.sd-guide .sd-guide-progress{margin:1.25em 0 .45em;color:#245a60;font-weight:650}
+.sd-guide-controls{justify-content:flex-start;margin-top:1.3em}.sd-guide .sd-guide-primary{color:white;background:#195b63;border-color:#195b63}.sd-guide .sd-guide-primary:hover{background:#10474e}
+.sd-guide .sd-guide-link{margin-top:1em;color:#185962;text-decoration:underline;text-underline-offset:.18em}
+

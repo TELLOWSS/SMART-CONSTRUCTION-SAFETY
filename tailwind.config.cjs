@@ -1,0 +1,1 @@
+module.exports = { content: ['./index.html', './index.tsx', './App.tsx', './components/**/*.{ts,tsx}'], theme: { extend: { fontFamily: { sans: ['Pretendard', 'Malgun Gothic', 'system-ui', 'sans-serif'], display: ['Malgun Gothic', 'system-ui', 'sans-serif'] } } }, plugins: [] };

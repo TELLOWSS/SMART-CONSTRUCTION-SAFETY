@@ -24,6 +24,9 @@ export interface RestoreSummary {
 
 interface Props {
   isOpen: boolean;
+  replaceWorkspace: boolean;
+  hasWorkspaceData: boolean;
+  destinationLabel: string;
   fileName: string;
   summary: RestoreSummary;
   selections: RestoreSelections;
@@ -32,7 +35,7 @@ interface Props {
   onConfirm: () => void;
 }
 
-export const RestoreOptionsModal: React.FC<Props> = ({ isOpen, fileName, summary, selections, onChange, onClose, onConfirm }) => {
+export const RestoreOptionsModal: React.FC<Props> = ({ isOpen, replaceWorkspace, hasWorkspaceData, destinationLabel, fileName, summary, selections, onChange, onClose, onConfirm }) => {
   if (!isOpen) return null;
 
   const update = (field: keyof RestoreSelections, value: boolean) => {
@@ -56,7 +59,7 @@ export const RestoreOptionsModal: React.FC<Props> = ({ isOpen, fileName, summary
     onChange(next);
   };
 
-  const disabledConfirm = !selections.restoreLabor && !selections.restoreSafety;
+  const disabledConfirm = !replaceWorkspace && !selections.restoreLabor && !selections.restoreSafety;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4">
@@ -88,14 +91,18 @@ export const RestoreOptionsModal: React.FC<Props> = ({ isOpen, fileName, summary
               <div className="font-bold mb-2">복구 안내</div>
               <ul className="space-y-1 leading-relaxed">
                 <li>• 주민등록번호는 마스킹된 상태로 복구됩니다.</li>
-                <li>• 선택하지 않은 항목은 현재 데이터를 유지합니다.</li>
-                <li>• 덮어쓰기: 선택 섹션 데이터를 백업 파일 기준으로 교체합니다.</li>
-                <li>• 병합: 기존 데이터에 백업 데이터를 추가로 합칩니다.</li>
-                <li>• 복구 완료 시 **공사 개요(사용 연월)** 및 **월간 집계 범위**가 백업 데이터에 맞춰 자동으로 보정됩니다.</li>
+                {replaceWorkspace ? <li>• 빈 항목도 백업 기준으로 교체합니다. 현재 현장의 근로자·출역·사진은 새 현장에 남지 않습니다.</li> : <li>• 선택한 항목만 복구합니다. 같은 현장·월에서는 기존 자료와 병합할 수 있습니다.</li>}
+                <li>{hasWorkspaceData ? '• 복구 전에 현재 작업 자료를 별도 백업 파일에 저장합니다. 저장을 취소하면 복구도 취소됩니다.' : '• 현재 작업공간이 비어 있어 백업 저장 단계 없이 복구합니다.'}</li>
               </ul>
             </div>
           </div>
 
+          {replaceWorkspace ? (
+            <section className="rounded-2xl border border-indigo-200 bg-indigo-50 p-5 text-sm text-indigo-950">
+              <h4 className="font-bold">현장·월 전체 교체</h4>
+              <p className="mt-2">{destinationLabel} 자료를 엽니다. 백업에 있는 모든 항목을 함께 복구합니다.</p>
+            </section>
+          ) : <>
           <div className="rounded-2xl border border-violet-200 p-5 bg-violet-50/50 space-y-3">
             <div className="font-bold text-violet-800">복구 방식</div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
@@ -133,7 +140,7 @@ export const RestoreOptionsModal: React.FC<Props> = ({ isOpen, fileName, summary
               </label>
               <label className="flex items-center gap-2 text-sm text-slate-700">
                 <input type="checkbox" checked={selections.restoreLaborAttendance} disabled={!selections.restoreLabor || summary.laborAttendanceDays === 0} onChange={(e) => update('restoreLaborAttendance', e.target.checked)} className="accent-indigo-600" />
-                출력공수 복구 ({summary.laborAttendanceDays}일)
+                출역공수 복구 ({summary.laborAttendanceDays}일)
               </label>
               <label className="flex items-center gap-2 text-sm text-slate-700">
                 <input type="checkbox" checked={selections.restoreLaborPhotos} disabled={!selections.restoreLabor || summary.laborPhotoCount === 0} onChange={(e) => update('restoreLaborPhotos', e.target.checked)} className="accent-indigo-600" />
@@ -149,7 +156,7 @@ export const RestoreOptionsModal: React.FC<Props> = ({ isOpen, fileName, summary
               </label>
               <label className="flex items-center gap-2 text-sm text-slate-700">
                 <input type="checkbox" checked={selections.restoreSafetyAttendance} disabled={!selections.restoreSafety || summary.safetyAttendanceDays === 0} onChange={(e) => update('restoreSafetyAttendance', e.target.checked)} className="accent-emerald-600" />
-                출력공수 복구 ({summary.safetyAttendanceDays}일)
+                출역공수 복구 ({summary.safetyAttendanceDays}일)
               </label>
               <label className="flex items-center gap-2 text-sm text-slate-700">
                 <input type="checkbox" checked={selections.restoreSafetyPhotos} disabled={!selections.restoreSafety || summary.safetyPhotoCount === 0} onChange={(e) => update('restoreSafetyPhotos', e.target.checked)} className="accent-emerald-600" />
@@ -157,12 +164,13 @@ export const RestoreOptionsModal: React.FC<Props> = ({ isOpen, fileName, summary
               </label>
             </div>
           </div>
+          </>}
         </div>
 
         <div className="px-6 py-4 border-t border-slate-200 bg-slate-50 flex justify-end gap-2">
           <button onClick={onClose} className="px-4 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-sm font-bold">취소</button>
           <button onClick={onConfirm} disabled={disabledConfirm} className={`px-4 py-2 rounded-xl text-sm font-bold ${disabledConfirm ? 'bg-slate-300 text-slate-500 cursor-not-allowed' : 'bg-indigo-600 text-white hover:bg-indigo-700'}`}>
-            선택 항목 복구
+            {replaceWorkspace ? '현장·월 전체 교체' : '선택 항목 복구'}
           </button>
         </div>
       </div>
