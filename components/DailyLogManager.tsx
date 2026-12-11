@@ -1,3 +1,4 @@
+import { FacilityPhotoImport } from './FacilityPhotoImport';
 
 import React, { useState, useEffect, useRef } from 'react';
 import { Worker, PhotoEvidence, DailyAttendance, DailyAttendanceRole, PHOTO_CATEGORIES, WORKER_ROLES, CompressionResult } from '../types';
@@ -24,23 +25,27 @@ interface Props {
   setSafetyAttendanceRole?: React.Dispatch<React.SetStateAction<DailyAttendanceRole>>;
   uploadQualityPreset?: 'low' | 'balanced' | 'high';
   laborCategoryOptions?: string[];
-  safetyCategoryOptions?: string[];
+  orderControl?: React.ReactNode;
 }
 
-export const DailyLogManager: React.FC<Props> = ({ workers, attendance, setAttendance, attendanceRole = {}, setAttendanceRole, photos, setPhotos, safetyPhotos = [], setSafetyPhotos, year, month, safetyWorkers = [], safetyAttendance = {}, setSafetyAttendance, safetyAttendanceRole = {}, setSafetyAttendanceRole, uploadQualityPreset = 'balanced', laborCategoryOptions, safetyCategoryOptions }) => {
+export const DailyLogManager: React.FC<Props> = ({ workers, attendance, setAttendance, attendanceRole = {}, setAttendanceRole, photos, setPhotos, safetyPhotos = [], setSafetyPhotos, year, month, safetyWorkers = [], safetyAttendance = {}, setSafetyAttendance, safetyAttendanceRole = {}, setSafetyAttendanceRole, uploadQualityPreset = 'balanced', laborCategoryOptions, orderControl }) => {
   // Use local date string instead of UTC to fix timezone issues
-  const [selectedDate, setSelectedDate] = useState<string>(() => {
+  const scope = `${year}-${String(month).padStart(2, '0')}`;
+  const firstDate = `${scope}-01`;
+  const lastDate = `${scope}-${new Date(year, month, 0).getDate()}`;
+  const [selectedDate, setDateRaw] = useState<string>(() => {
     const now = new Date();
-    // Default to current date initially
-    const localDate = new Date(now.getTime() - (now.getTimezoneOffset() * 60000));
-    return localDate.toISOString().split('T')[0];
+    const today = new Date(now.getTime() - now.getTimezoneOffset()*60000).toISOString().slice(0,10);
+    return today.startsWith(scope+'-') ? today : firstDate;
   });
-  
+  const setSelectedDate = (date: string) => {
+    if (date >= firstDate && date <= lastDate && /^\d{4}-\d{2}-\d{2}$/.test(date)) setDateRaw(date);
+    else alert('현재 귀속월의 날짜만 입력할 수 있습니다. 새 달 작성은 상단 메뉴를 이용하세요.');
+  };
   const [showCalendar, setShowCalendar] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [hideZeroAttendance, setHideZeroAttendance] = useState(false);
   const [selectedLaborUploadCategory, setSelectedLaborUploadCategory] = useState<string>('');
-  const [selectedSafetyUploadCategory, setSelectedSafetyUploadCategory] = useState<string>('');
   const [photoFilterCategory, setPhotoFilterCategory] = useState<string>('all');
   const workerFileInputRef = useRef<HTMLInputElement>(null);
   const [workerPhotoUploadTargetRole, setWorkerPhotoUploadTargetRole] = useState<string>('');
@@ -212,12 +217,8 @@ export const DailyLogManager: React.FC<Props> = ({ workers, attendance, setAtten
     ...safeWorkers.map(w => w?.role).filter(Boolean)
   ]));
 
-  const baseSafetyCategories = (safetyCategoryOptions && safetyCategoryOptions.length > 0 ? safetyCategoryOptions : WORKER_ROLES);
-  const resolvedSafetyCategories = Array.from(new Set([
-    ...baseSafetyCategories,
-    ...safeSafetyWorkers.map(w => w?.role).filter(Boolean)
-  ]));
-
+  const laborUploadRoles = resolvedLaborCategories.filter(role => !/안전\s*시설|안전반장/.test(role));
+  const bulkRole = laborUploadRoles.includes(bulkUploadCategory) ? bulkUploadCategory : laborUploadRoles[0];
   // Filter workers based on hideZeroAttendance toggle
   const filteredWorkers = hideZeroAttendance
     ? safeWorkers.filter(worker => {
@@ -294,7 +295,7 @@ export const DailyLogManager: React.FC<Props> = ({ workers, attendance, setAtten
     });
   }
   
-  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>, target: 'labor' | 'safety' = 'labor', customCategory?: string) => {
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>, customCategory?: string) => {
     if (e.target.files && e.target.files.length > 0) {
       setIsProcessing(true);
       try {
@@ -340,11 +341,7 @@ export const DailyLogManager: React.FC<Props> = ({ workers, attendance, setAtten
           BATCH_SIZE
         );
 
-        const targetCategory = customCategory || (
-          target === 'safety'
-            ? (selectedSafetyUploadCategory || resolvedSafetyCategories[0] || PHOTO_CATEGORIES[0])
-            : (selectedLaborUploadCategory || resolvedLaborCategories[0] || WORKER_ROLES[0] || PHOTO_CATEGORIES[0])
-        );
+        const targetCategory = customCategory || selectedLaborUploadCategory || laborUploadRoles[0] || '신호수';
 
         for (const result of results) {
           if (result.success === false) {
@@ -377,11 +374,7 @@ export const DailyLogManager: React.FC<Props> = ({ workers, attendance, setAtten
         }
         
         if (newPhotos.length > 0) {
-          if (target === 'safety' && setSafetyPhotos) {
-            setSafetyPhotos(prev => [...prev, ...newPhotos]);
-          } else {
-            setPhotos(prev => [...prev, ...newPhotos]);
-          }
+          setPhotos(prev => [...prev, ...newPhotos]);
         }
       } catch (error) {
         console.error("Photo upload failed:", error);
@@ -450,7 +443,8 @@ export const DailyLogManager: React.FC<Props> = ({ workers, attendance, setAtten
 
   const handleBulkRolePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (!e.target.files || e.target.files.length === 0) return;
-    const targetRole = bulkUploadCategory || resolvedLaborCategories[0];
+    const targetRole = bulkRole;
+    if (!targetRole) return;
     const files: File[] = Array.from(e.target.files);
     
     setIsProcessing(true);
@@ -475,7 +469,8 @@ export const DailyLogManager: React.FC<Props> = ({ workers, attendance, setAtten
         }
       }
 
-      const targetDates = activeDatesForRole.length > 0 ? activeDatesForRole : [selectedDate];
+      if (!activeDatesForRole.length) { alert('선택한 직종의 출역일이 없습니다. 출역을 입력한 뒤 등록하세요.'); return; }
+      const targetDates = activeDatesForRole;
 
       const newPhotos: PhotoEvidence[] = [];
       const results = await processInChunks(
@@ -682,7 +677,8 @@ export const DailyLogManager: React.FC<Props> = ({ workers, attendance, setAtten
           <label className="block text-xs font-bold text-slate-500 mb-2">직접 입력</label>
           <input 
             type="date" 
-            value={selectedDate} 
+            value={selectedDate}
+            min={firstDate} max={lastDate}
             onChange={(e) => setSelectedDate(e.target.value)}
             className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none transition-all"
           />
@@ -917,7 +913,7 @@ export const DailyLogManager: React.FC<Props> = ({ workers, attendance, setAtten
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="bg-indigo-600 text-white text-[11px] font-black px-2.5 py-0.5 rounded-full uppercase tracking-wider whitespace-nowrap shrink-0 shadow-2xs">월간 일괄 기능</span>
                 <h4 className="font-extrabold text-slate-800 text-sm sm:text-base break-keep leading-snug">
-                  세분화 공종별 사진 일괄 업로드 & 출역일자 자동 매칭
+                  신호수·유도원·감시자 사진 일괄 등록
                 </h4>
               </div>
               
@@ -927,12 +923,12 @@ export const DailyLogManager: React.FC<Props> = ({ workers, attendance, setAtten
                 className="px-3.5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-md transition-all flex items-center gap-1.5 shrink-0 cursor-pointer whitespace-nowrap active:scale-95 self-start lg:self-auto"
               >
                 <RotateCcw className="w-3.5 h-3.5 shrink-0" />
-                <span className="whitespace-nowrap">월간 사진 전체 자동 매칭</span>
+                <span className="whitespace-nowrap">인건비 사진 출역일 매칭</span>
               </button>
             </div>
 
             <p className="text-xs text-slate-600 mb-3 break-keep leading-relaxed font-medium">
-              사진을 세분화 공종별로 한번에 업로드하면, 해당 월의 일일 근로자 출역 기록에 맞춰 사진 날짜가 자동 매칭됩니다.
+              선택한 직종의 출역일에 사진을 배분합니다. 안전시설 작업사진은 아래 ‘시설사진 날짜별 등록’을 이용하세요.
             </p>
 
             {/* Select Subdivided Role and Upload Bulk Photos */}
@@ -940,11 +936,11 @@ export const DailyLogManager: React.FC<Props> = ({ workers, attendance, setAtten
               <div className="sm:col-span-5 flex flex-col gap-1">
                 <label className="text-[11px] font-bold text-slate-500 whitespace-nowrap">대상 세분화 공종 선택</label>
                 <select
-                  value={bulkUploadCategory || resolvedLaborCategories[0]}
+                  value={bulkRole}
                   onChange={(e) => setBulkUploadCategory(e.target.value)}
                   className="w-full text-xs font-bold bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-indigo-900 outline-none focus:border-indigo-500 cursor-pointer truncate"
                 >
-                  {resolvedLaborCategories.map(cat => (
+                  {laborUploadRoles.map(cat => (
                     <option key={cat} value={cat}>{cat}</option>
                   ))}
                 </select>
@@ -953,11 +949,11 @@ export const DailyLogManager: React.FC<Props> = ({ workers, attendance, setAtten
               <div className="sm:col-span-7 flex items-end">
                 <button
                   type="button"
-                  onClick={() => triggerBulkRolePhotoUpload(bulkUploadCategory || resolvedLaborCategories[0])}
+                  onClick={() => triggerBulkRolePhotoUpload(bulkRole)}
                   className="w-full px-4 py-2.5 bg-slate-900 hover:bg-black text-white text-xs font-bold rounded-xl shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap active:scale-95 mt-1 sm:mt-0"
                 >
                   <ImagePlus className="w-4 h-4 text-indigo-400 shrink-0" />
-                  <span className="truncate font-bold">[{bulkUploadCategory || resolvedLaborCategories[0]}] 사진 일괄 업로드</span>
+                  <span className="truncate font-bold">[{bulkRole}] 사진 일괄 업로드</span>
                 </button>
                 <input
                   type="file"
@@ -985,11 +981,11 @@ export const DailyLogManager: React.FC<Props> = ({ workers, attendance, setAtten
                 <div className="flex items-center gap-2 bg-slate-50 px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold">
                   <span className="text-slate-400 whitespace-nowrap shrink-0">업로드 대상:</span>
                   <select
-                    value={selectedLaborUploadCategory || resolvedLaborCategories[0]}
+                    value={selectedLaborUploadCategory || laborUploadRoles[0]}
                     onChange={(e) => setSelectedLaborUploadCategory(e.target.value)}
                     className="bg-white border border-slate-300 rounded-lg px-2.5 py-1 text-indigo-900 outline-none focus:border-indigo-500 cursor-pointer font-bold truncate max-w-[150px]"
                   >
-                    {resolvedLaborCategories.map(cat => (
+                    {laborUploadRoles.map(cat => (
                       <option key={cat} value={cat}>{cat}</option>
                     ))}
                   </select>
@@ -998,14 +994,14 @@ export const DailyLogManager: React.FC<Props> = ({ workers, attendance, setAtten
                 <label className={`cursor-pointer flex items-center gap-2 bg-slate-900 hover:bg-black text-white px-4 py-2.5 rounded-xl text-xs font-bold transition-all shadow-md active:scale-95 whitespace-nowrap shrink-0 ${isProcessing ? 'opacity-70 cursor-wait' : ''}`}>
                   {isProcessing ? <Loader2 className="w-4 h-4 animate-spin shrink-0"/> : <Plus className="w-4 h-4 shrink-0" />}
                   <span className="whitespace-nowrap">{isProcessing ? '처리중...' : '사진 추가'}</span>
-                  <input type="file" className="hidden" accept="image/*" onChange={(e) => handlePhotoUpload(e, 'labor')} disabled={isProcessing} multiple />
+                  <input type="file" className="hidden" accept="image/*" onChange={(e) => handlePhotoUpload(e)} disabled={isProcessing} multiple />
                 </label>
                 <input
                   type="file"
                   ref={workerFileInputRef}
                   className="hidden"
                   accept="image/*"
-                  onChange={(e) => handlePhotoUpload(e, 'labor', workerPhotoUploadTargetRole)}
+                  onChange={(e) => handlePhotoUpload(e, workerPhotoUploadTargetRole)}
                   disabled={isProcessing}
                   multiple
                 />
@@ -1111,11 +1107,10 @@ export const DailyLogManager: React.FC<Props> = ({ workers, attendance, setAtten
                 </div>
                 금일 안전시설 사진
               </h3>
-              <label className={`cursor-pointer flex items-center gap-2 bg-orange-600 hover:bg-orange-500 text-white px-4 py-2 rounded-xl text-xs font-bold transition-all shadow-md active:scale-95 ${isProcessing ? 'opacity-70 cursor-wait' : ''}`}>
-                {isProcessing ? <Loader2 className="w-3 h-3 animate-spin"/> : <Plus className="w-3 h-3" />}
-                {isProcessing ? '처리중...' : '사진 추가'}
-                <input type="file" className="hidden" accept="image/*" onChange={(e) => handlePhotoUpload(e, 'safety')} disabled={isProcessing} multiple />
-              </label>
+              <div className="flex items-center gap-2 flex-wrap">
+              <FacilityPhotoImport year={year} month={month} preset={uploadQualityPreset} category={safetyWorkers[0]?.role || '안전시설공'} setPhotos={setSafetyPhotos}/>
+              {orderControl}
+              </div>
             </div>
 
             <div className="grid grid-cols-1 gap-5">

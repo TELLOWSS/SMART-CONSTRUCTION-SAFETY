@@ -100,6 +100,7 @@ export const reoptimizePhotoList = async <T extends { id: string; fileUrl: strin
     const photo = photos[i];
     try {
       const img = new Image();
+      img.crossOrigin = "anonymous";
       await new Promise<void>((resolve, reject) => {
         img.onload = () => resolve();
         img.onerror = () => reject(new Error('이미지 로드 실패'));
@@ -182,6 +183,7 @@ export const optimizeImage = (
     reader.onload = (event) => {
       try {
         const img = new Image();
+      img.crossOrigin = "anonymous";
         img.src = event.target?.result as string;
         
         img.onload = () => {
@@ -225,6 +227,7 @@ export const optimizeImage = (
               }
 
               try {
+                if (width === img.width && height === img.height && file.size <= blob.size && ["image/jpeg","image/png","image/webp"].includes(file.type)) blob = file;
                 // Base64로 변환
                 const base64 = await blobToBase64(blob);
                 
@@ -236,7 +239,7 @@ export const optimizeImage = (
                   id: crypto.randomUUID(),
                   filename: file.name,
                   size: blob.size,
-                  mimeType: mimeType,
+                  mimeType: blob.type,
                   timestamp: new Date().toISOString(),
                   checksum: checksum,
                   dimensions: { width, height },

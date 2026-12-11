@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+// Native bridge logic is checked with a mock; actual Windows IPC/SQLite is not run here.
+// TypeScript transpilation/import resolution in Node: this test reads the module through a temporary in-memory transformation of its legacy browser import.
+import fs from 'node:fs';
+import { stripTypeScriptTypes } from 'node:module';
+const source=fs.readFileSync(new URL('../utils/workspaceStorage.ts',import.meta.url),'utf8').replace("import { loadPhotoState } from './photoPersistence';",'const loadPhotoState = async () => null;');
+const mod=await import('data:text/javascript;base64,'+Buffer.from(stripTypeScriptTypes(source)).toString('base64'));
+test('native load and serialized save order; role and photo preserved',async()=>{const writes=[];globalThis.window={__TAURI__:{core:{invoke:async(cmd,args)=>{if(cmd==='load_workspace')return JSON.stringify({projectInfo:{year:2026,month:12},workers:[],safetyWorkers:[]});if(cmd==='stash_photo')return 'http://evidence.localhost/'+'a'.repeat(64);if(cmd==='save_workspace'){const data=JSON.parse(args.payload);await new Promise(r=>setTimeout(r,data.updatedAt===1?15:0));writes.push(data);}}}}};const data=await mod.loadWorkspace();assert.equal(data.projectInfo.month,12);const row={projectInfo:{},workers:[],safetyWorkers:[],attendanceRole:{'2026-12-01':{a:'신호수'}},laborPhotos:[{id:'a',fileUrl:'data:image/png;base64,AA=='}],safetyPhotos:[]};await Promise.all([mod.saveWorkspace({...row,updatedAt:1}),mod.saveWorkspace({...row,updatedAt:2})]);assert.deepEqual(writes.map(w=>w.updatedAt),[1,2]);assert.equal(writes[1].attendanceRole['2026-12-01'].a,'신호수');assert.equal(writes[1].laborPhotos.length,1);});
+test('bad photo blocks write instead of silently dropping data',async()=>{let calls=0;globalThis.window={__TAURI__:{core:{invoke:async()=>{calls++;}}}};await assert.rejects(mod.saveWorkspace({laborPhotos:[{id:'x',fileUrl:''}],safetyPhotos:[]}));assert.equal(calls,0);});
+test('failed save does not permanently block next write',async()=>{let calls=0;globalThis.window={__TAURI__:{core:{invoke:async()=>{calls++;if(calls===1)throw Error('full');}}}};await assert.rejects(mod.saveWorkspace({laborPhotos:[],safetyPhotos:[]}));await mod.saveWorkspace({laborPhotos:[],safetyPhotos:[]});assert.equal(calls,2);});

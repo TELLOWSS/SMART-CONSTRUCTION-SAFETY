@@ -1,11 +1,18 @@
+import { comparePhotoDates } from '../utils/photoOrder';
+import type { PhotoDateOrder } from '../types';
+import { FacilityPhotoImport } from './FacilityPhotoImport';
 
 import React, { useEffect, useState, useRef } from 'react';
-import { PhotoEvidence, PHOTO_CATEGORIES, CompressionResult, Worker, DailyAttendance, DailyAttendanceRole } from '../types';
+import { PhotoEvidence, PHOTO_CATEGORIES, Worker, DailyAttendance, DailyAttendanceRole } from '../types';
 import { ImagePlus, MapPin, Calendar, X, Camera, Loader2, ChevronDown, ChevronUp, RotateCcw, CheckCircle2, AlertCircle, Filter, Edit3, Zap } from 'lucide-react';
-import { estimateMemoryUsage, optimizeImage, processInChunks, getPresetDimensions, reoptimizePhotoList } from '../utils/photoOptimization';
+import { optimizeImage, getPresetDimensions, reoptimizePhotoList } from '../utils/photoOptimization';
+import { isDesktop, stashPhoto } from '../utils/workspaceStorage';
 import { ZoomableImage } from './ZoomableImage';
 
 interface Props {
+  facilityDates?: boolean;
+  dateOrder?: PhotoDateOrder;
+  orderControl?: React.ReactNode;
   photos: PhotoEvidence[];
   setPhotos: React.Dispatch<React.SetStateAction<PhotoEvidence[]>>;
   workers?: Worker[];
@@ -22,7 +29,7 @@ interface Props {
   defaultCollapsed?: boolean;
 }
 
-export const PhotoLedger: React.FC<Props> = ({ photos, setPhotos, workers, attendance, attendanceRole, year, month, readOnly = false, title, categoryOptions, uploadQualityPreset = 'balanced', isCollapsed, onCollapseChange, defaultCollapsed = false }) => {
+export const PhotoLedger: React.FC<Props> = ({ facilityDates, dateOrder, orderControl, photos, setPhotos, workers, attendance, attendanceRole, year, month, readOnly = false, title, categoryOptions, uploadQualityPreset = 'balanced', isCollapsed, onCollapseChange, defaultCollapsed = false }) => {
   const [isProcessing, setIsProcessing] = useState(false);
   const [localCollapsed, setLocalCollapsed] = useState(defaultCollapsed);
   const sectionCollapsed = isCollapsed !== undefined ? isCollapsed : localCollapsed;
@@ -58,14 +65,14 @@ export const PhotoLedger: React.FC<Props> = ({ photos, setPhotos, workers, atten
     setIsProcessing(true);
     try {
       const preset = getPresetDimensions(uploadQualityPreset);
-      const { blob } = await optimizeImage(file, preset.maxWidth, preset.maxHeight, preset.quality);
+      const { blob, base64 } = await optimizeImage(file, preset.maxWidth, preset.maxHeight, preset.quality);
       let orientation: 'portrait' | 'landscape' | 'square' = 'landscape';
       try {
         orientation = await getImageOrientation(blob);
       } catch {}
       const newPhoto: PhotoEvidence = {
         id: crypto.randomUUID(),
-        fileUrl: URL.createObjectURL(blob),
+        fileUrl: isDesktop() ? await stashPhoto(base64) : URL.createObjectURL(blob),
         category: slotTarget.role,
         date: slotTarget.date,
         description: '',
@@ -211,89 +218,40 @@ export const PhotoLedger: React.FC<Props> = ({ photos, setPhotos, workers, atten
       setIsProcessing(true);
       try {
         const files: File[] = Array.from(e.target.files);
-        const MAX_FILE_SIZE = 20 * 1024 * 1024; // 20MB
         const validationErrors: string[] = [];
         const compressionErrors: string[] = [];
-        
-        // Validate all files first
-        const validFiles = files.filter(file => {
-          if (!file.type.startsWith('image/')) {
-            validationErrors.push(`"${file.name}"는 이미지 파일이 아닙니다.`);
-            return false;
-          }
-          if (file.size > MAX_FILE_SIZE) {
-            validationErrors.push(`"${file.name}" 파일 크기가 너무 큽니다. (최대 20MB, 현재: ${(file.size / 1024 / 1024).toFixed(1)}MB)`);
-            return false;
-          }
-          return true;
-        });
-
-        // Process files in batches to avoid overwhelming the system
-        const BATCH_SIZE = 5;
         const newPhotos: PhotoEvidence[] = [];
-        const optimizedBase64List: string[] = [];
-        
-        const results = await processInChunks(
-          validFiles,
-          async (file): Promise<CompressionResult & { base64?: string }> => {
-            try {
-              const preset = getPresetDimensions(uploadQualityPreset);
-              const quality = file.size > 8 * 1024 * 1024
-                ? Math.max(preset.quality - 0.08, 0.45)
-                : file.size > 4 * 1024 * 1024
-                  ? Math.max(preset.quality - 0.03, 0.50)
-                  : preset.quality;
-              const { blob, base64 } = await optimizeImage(file, preset.maxWidth, preset.maxHeight, quality);
-              return { success: true, blob, file, base64 };
-            } catch (error) {
-              return { success: false, error, file };
-            }
-          },
-          BATCH_SIZE
-        );
-
-        for (const result of results) {
-          if (result.success === false) {
-            console.error(`Failed to compress ${result.file.name}:`, result.error);
-            compressionErrors.push(`"${result.file.name}" 압축 실패: ${result.error instanceof Error ? result.error.message : '알 수 없는 오류'}`);
+        const preset = getPresetDimensions(uploadQualityPreset);
+        const today = new Date(Date.now() - new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
+        const key = year + '-' + String(month).padStart(2,'0');
+        for (const file of files) {
+          if (!file.type.startsWith('image/')) {
+            validationErrors.push(file.name + ' · 이미지 파일을 선택하세요.');
             continue;
           }
-
-          if (result.base64) optimizedBase64List.push(result.base64);
-
-          let orientation: 'portrait' | 'landscape' | 'square' = 'landscape';
           try {
-            orientation = await getImageOrientation(result.blob);
-          } catch (orientationError) {
-            console.warn(`사진 방향 감지 실패 (${result.file.name})`, orientationError);
-          }
-
-          newPhotos.push({
-            id: crypto.randomUUID(),
-            fileUrl: URL.createObjectURL(result.blob),
-            category: (categoryOptions && categoryOptions.length > 0) ? categoryOptions[0] : PHOTO_CATEGORIES[0],
-            description: '',
-            location: '',
-            date: new Date(Date.now() - (new Date().getTimezoneOffset() * 60000)).toISOString().split('T')[0],
-            orientation,
-            status: 'completed',
-          });
+            const quality = preset.quality - (file.size > 8*1024*1024 ? .08 : file.size > 4*1024*1024 ? .03 : 0);
+            const {blob,base64,metadata} = await optimizeImage(file,preset.maxWidth,preset.maxHeight,quality);
+            const {width,height} = metadata.dimensions;
+            newPhotos.push({
+              id: crypto.randomUUID(),
+              fileUrl: isDesktop() ? await stashPhoto(base64) : URL.createObjectURL(blob),
+              category: categoryOptions?.[0] || PHOTO_CATEGORIES[0],
+              description: '', location: '',
+              date: today.startsWith(key+'-') ? today : key+'-01',
+              orientation: width === height ? 'square' : width > height ? 'landscape' : 'portrait',
+              status: 'completed',
+            });
+          } catch (error) { compressionErrors.push(file.name + ' · ' + String(error)); }
         }
-
-        const estimatedUsage = estimateMemoryUsage(optimizedBase64List);
-        
         // Show all errors together if any occurred
         const allErrors = [...validationErrors, ...compressionErrors];
         if (allErrors.length > 0) {
           alert(`다음 파일들을 처리할 수 없습니다:\n\n${allErrors.join('\n')}`);
         }
 
-        if (estimatedUsage.totalMB > 15) {
-          alert(`⚠️ 이번 업로드 사진의 예상 저장 용량이 ${estimatedUsage.totalMB.toFixed(1)}MB입니다.\n사진 수가 많으면 복구/백업 속도가 느려질 수 있습니다.`);
-        }
-        
         if (newPhotos.length > 0) {
-          setPhotos([...photos, ...newPhotos]);
+          setPhotos(prev => [...prev, ...newPhotos]);
         }
       } catch (error) {
         console.error("Photo upload failed", error);
@@ -463,7 +421,7 @@ export const PhotoLedger: React.FC<Props> = ({ photos, setPhotos, workers, atten
 
   if (readOnly) {
     // Sort photos by date for the report
-    const sortedPhotos = [...photos].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+    const sortedPhotos = [...photos].sort((a, b) => comparePhotoDates(a.date,b.date,dateOrder));
 
     return (
       <div className="mt-8">
@@ -546,11 +504,13 @@ export const PhotoLedger: React.FC<Props> = ({ photos, setPhotos, workers, atten
               <span className="hidden sm:inline">사진 용량 최적화</span>
             </button>
           )}
+          {orderControl}
+          {facilityDates && year && month ? <FacilityPhotoImport year={year} month={month} preset={uploadQualityPreset} category={workers?.[0]?.role || '안전시설공'} setPhotos={setPhotos}/> : (
           <label className={`cursor-pointer bg-slate-900 hover:bg-black text-white px-5 py-2.5 rounded-xl text-sm font-bold flex items-center gap-2 transition-all shadow-md active:scale-95 ${isProcessing ? 'opacity-70 cursor-wait' : ''}`}>
             {isProcessing ? <Loader2 className="w-4 h-4 animate-spin"/> : <ImagePlus className="w-4 h-4" />}
-            {isProcessing ? '처리중...' : '사진 파일 추가'}
+            {isProcessing ? '처리중...' : '유도원·감시자 사진 추가'}
             <input type="file" className="hidden" accept="image/*" onChange={handleFileUpload} disabled={isProcessing} multiple />
-          </label>
+          </label>)}
         </div>
       </div>
 
@@ -558,6 +518,7 @@ export const PhotoLedger: React.FC<Props> = ({ photos, setPhotos, workers, atten
 
       {!sectionCollapsed && attendance && workers && year && month && (
         <div className="mx-8 mb-4 p-5 bg-gradient-to-r from-indigo-50/90 via-purple-50/90 to-pink-50/90 border border-indigo-200/80 rounded-2xl shadow-xs break-keep">
+          {!facilityDates && <>
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-4 pb-3 border-b border-indigo-100/80">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="bg-indigo-600 text-white text-[11px] font-black px-2.5 py-0.5 rounded-full uppercase tracking-wider whitespace-nowrap shrink-0">스마트 기능</span>
@@ -577,6 +538,7 @@ export const PhotoLedger: React.FC<Props> = ({ photos, setPhotos, workers, atten
             {year}년 {month}월 근로자 출역 기록과 유도원 세분화 공종(갱폼, 지게차, 펌프카 등)을 기반으로 사진 날짜를 자동 일치시킵니다.
           </p>
 
+          </>}
           {/* Required Active Photo Slots Status Matrix */}
           {(() => {
             const daysInMonth = new Date(year, month, 0).getDate();
@@ -657,9 +619,9 @@ export const PhotoLedger: React.FC<Props> = ({ photos, setPhotos, workers, atten
                                 <span>{dayNum}일</span>
                                 {hasPhoto ? (
                                   isEditing ? (
-                                    <AlertCircle className="w-3 h-3 text-amber-600" title="수정 필요/수정중" />
+                                    <AlertCircle className="w-3 h-3 text-amber-600" role="img" aria-label="수정 필요/수정중" />
                                   ) : (
-                                    <CheckCircle2 className="w-3 h-3 text-emerald-600" title="검토 완료" />
+                                    <CheckCircle2 className="w-3 h-3 text-emerald-600" role="img" aria-label="검토 완료" />
                                   )
                                 ) : (
                                   <button
@@ -847,7 +809,7 @@ export const PhotoLedger: React.FC<Props> = ({ photos, setPhotos, workers, atten
           if (statusFilter === 'completed') return currentStatus === 'completed';
           if (statusFilter === 'editing') return currentStatus === 'editing';
           return true;
-        });
+        }).sort((a,b)=>comparePhotoDates(a.date,b.date,dateOrder));
 
         return (
           <div className="px-8 pb-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -908,6 +870,7 @@ export const PhotoLedger: React.FC<Props> = ({ photos, setPhotos, workers, atten
                           onChange={(e) => updatePhoto(photo.id, 'category', e.target.value)}
                           className="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm bg-slate-50 focus:bg-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 outline-none transition-all cursor-pointer font-medium text-slate-700 appearance-none"
                           >
+                          {!availableCategories.includes(photo.category) && <option value={photo.category}>{photo.category}</option>}
                           {availableCategories.map(cat => (
                               <option key={cat} value={cat}>{cat}</option>
                           ))}
@@ -1012,7 +975,7 @@ export const PhotoLedger: React.FC<Props> = ({ photos, setPhotos, workers, atten
                 <p className="font-medium text-slate-600">
                   {statusFilter === 'all' ? '등록된 사진이 없습니다.' : statusFilter === 'completed' ? '완료 처리된 사진이 없습니다.' : '수정 필요/수정중인 사진이 없습니다.'}
                 </p>
-                <p className="text-sm mt-1 text-slate-400">'사진 파일 추가' 버튼을 눌러 증빙 자료를 업로드하세요.</p>
+                <p className="text-sm mt-1 text-slate-400">{facilityDates ? '시설사진 날짜별 등록' : '유도원·감시자 사진 추가'} 버튼으로 등록하세요.</p>
               </div>
             )}
           </div>

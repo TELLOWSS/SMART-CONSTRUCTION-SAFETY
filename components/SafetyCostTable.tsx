@@ -50,12 +50,12 @@ export const SafetyCostTable: React.FC<Props> = ({ items, setItems, readOnly = f
   if (readOnly) {
     return (
       <div className="mb-8 break-inside-avoid">
-        <h3 className="text-lg font-bold mb-3 flex items-center gap-2 text-slate-800">
+        <h3 data-flow="heading" className="text-lg font-bold mb-3 flex items-center gap-2 text-slate-800">
           <span className="w-1.5 h-6 bg-slate-800 inline-block rounded-sm"></span>
           2. 안전시설 재료비 집행 상세 내역
         </h3>
         
-        <div className="border border-slate-400 text-xs">
+        <div data-flow="table" data-head-count="1" className="border border-slate-400 text-xs">
           {/* Header */}
           <div className="grid grid-cols-12 bg-slate-100 border-b border-slate-400 font-bold text-center">
             <div className="col-span-3 border-r border-slate-300 p-2">품명</div>

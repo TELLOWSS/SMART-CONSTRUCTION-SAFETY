@@ -1,12 +1,16 @@
 
 export interface SignatureStyle {
+  source?: string; // Original ink retained for reversible adjustments
+  strength?: number; // 100 = original ink density
   rotation: number; // degrees
   offsetX: number; // px
   offsetY: number; // px
   scale: number; // scale factor (0.6 - 1.8)
 }
 
+export type PhotoDateOrder = 'asc' | 'desc';
 export interface ProjectInfo {
+  photoDateOrder?: PhotoDateOrder;
   siteName: string;
   managerName: string;
   safetyManagerName: string;
